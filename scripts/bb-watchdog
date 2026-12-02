@@ -742,6 +742,13 @@ def run_daemon():
         except Exception as e:
             log.error(f'Backfill generate_graph failed: {e}')
 
+    # A status written before this boot describes the old kernel / pending
+    # reboot; drop it so the dashboard shows "no data" until the first check.
+    boot_ts = time.time() - float(Path('/proc/uptime').read_text().split()[0])
+    if STATUS_FILE.exists() and STATUS_FILE.stat().st_mtime < boot_ts:
+        STATUS_FILE.unlink()
+        log.info('Dropped pre-boot health-status.json')
+
     tick      = HEALTH_CHECK_EVERY - 5  # skip immediate boot check; first check after 5 min
     last_date = date.today()
 
