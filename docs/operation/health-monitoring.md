@@ -232,7 +232,7 @@ Some units are expected to appear in `systemctl --failed`. Recognise them so you
 
 | Unit | Why it fails | Action |
 |------|-------------|--------|
-| `NetworkManager-wait-online.service` | Times out at boot waiting for NM `startup-complete` — race with tailscale0/wlan0 coming up async. Drop-in at `/etc/systemd/system/NetworkManager-wait-online.service.d/override.conf` caps it at 30s. At runtime `nm-online -s -q` returns in <100ms, so the failure is cosmetic for downstream units that gate on `network-online.target`. | `systemctl reset-failed NetworkManager-wait-online.service` if it's sticky |
+| `NetworkManager-wait-online.service` | Should not fail since 2026-12-02: the drop-in at `/etc/systemd/system/NetworkManager-wait-online.service.d/override.conf` runs `nm-online -q --timeout=30` **without `-s`**, so it returns once any connection is active (bb-lan, ~1 s) instead of waiting for NM startup-complete, which wlan0's ~65 s association blocked. If it fails now, the LAN profile itself did not come up. | `systemctl reset-failed NetworkManager-wait-online.service` if it's sticky |
 | `rita-analyze.service` | Only when the log shows `all files were previously imported` **and no error** — RITA exits non-zero when a run has nothing new to do. | `systemctl reset-failed rita-analyze.service` |
 
 > [!warning]

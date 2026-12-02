@@ -161,6 +161,15 @@ if systemctl is-active --quiet NetworkManager; then
 dns=none
 EOF
 
+    # network-online.target waits for an active connection (bb-lan, ~1s), not
+    # NM startup-complete: a slow wlan0 association otherwise times that out.
+    mkdir -p /etc/systemd/system/NetworkManager-wait-online.service.d
+    cat > /etc/systemd/system/NetworkManager-wait-online.service.d/override.conf <<'EOF'
+[Service]
+ExecStart=
+ExecStart=/usr/bin/nm-online -q --timeout=30
+EOF
+
 elif systemctl is-active --quiet networking; then
     echo "  Network manager: /etc/network/interfaces"
 
