@@ -488,6 +488,7 @@
       <input id="fp-reason-input" type="text" maxlength="50" placeholder="e.g. Apple CDN"
              oninput="fpUpdateSubmitEnabled()"
              style="width:100%;box-sizing:border-box;padding:6px 8px;background:var(--input-bg,#2a2a3e);border:1px solid var(--border,#444);border-radius:4px;color:inherit;font-size:13px;">
+      <span id="fp-reason-chip" class="bb-reason-chip" style="display:none;cursor:pointer;font-size:12px;padding:2px 8px;margin-top:6px;border:1px solid var(--border,#444);border-radius:10px;color:var(--text-dim,#888);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
     </div>
 
     <div id="fp-msg" style="display:none;font-size:12px;color:var(--text-dim,#888);margin-bottom:10px;"></div>
@@ -755,6 +756,7 @@ function fpOpen(btn, rowIdx) {
   // back to the source device label.
   var reasonEl = document.getElementById('fp-reason-input');
   reasonEl.value = (row.enrich_name || row.dst_org || '').slice(0, 50);
+  bbSuggestReason(row.fqdn || row.enrich_name, 'fp-reason-input', 'fp-reason-chip');
   // Always default to "domain" — domain/IP is the FP target operators
   // reach for in almost every case. domainSuggest falls back to the raw
   // IP when no FQDN is present, so the form is still valid.

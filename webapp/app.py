@@ -66,6 +66,11 @@ def _load_local_env(path: str = "/etc/beaconbutty/local.env") -> None:
 _load_local_env()
 BB_HOST         = os.environ.get("BB_HOST", "beaconbutty.local")
 BB_TLS_CERT_DIR = os.environ.get("BB_TLS_CERT_DIR", "/etc/letsencrypt/live")
+# OpenAI-compatible LLM endpoint used ONLY to suggest FP reasons ("Bechtle AG -
+# IT reseller" for www.bechtle.com). Empty = feature off. We never choose a
+# model: whatever the server reports as loaded is what we use (see
+# suggest_fp_reason), because loading a model on zgx is never ours to do.
+BB_LLM_URL      = os.environ.get("BB_LLM_URL", "").rstrip("/")
 TLS_FULLCHAIN   = f"{BB_TLS_CERT_DIR}/{BB_HOST}/fullchain.pem"
 TLS_PRIVKEY     = f"{BB_TLS_CERT_DIR}/{BB_HOST}/privkey.pem"
 
@@ -5030,6 +5035,77 @@ def load_alert_config():
 
 def save_alert_config(enabled):
     _write_json_atomic(ALERT_CONFIG_PATH, {"enabled": enabled}, indent=2)
+
+
+FP_REASON_CACHE = Path("/var/lib/beaconbutty/fp-reason-cache.json")
+_FP_REASON_HOST_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,62}\.)+[a-z0-9-]{2,63}$")
+_FP_REASON_PROMPT = (
+    'Identify the organisation behind this hostname and what it does, from '
+    'your own knowledge. Reply with ONE line, max 50 characters, format '
+    '"Company - what they do". If unsure say "unknown". No other text. '
+    'Hostname: ')
+
+
+def _llm_json(path: str, payload=None, timeout: float = 5.0):
+    import urllib.request  # noqa: PLC0415 - only user in this module
+    data = json.dumps(payload).encode() if payload is not None else None
+    req = urllib.request.Request(BB_LLM_URL + path, data=data,
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.load(r)
+
+
+def suggest_fp_reason(host: str) -> dict:
+    """One-line "Company - what they do" for a hostname, from the LLM at
+    BB_LLM_URL. Answers are cached per host (temperature 0, so re-asking is
+    pointless) and the model is READ from the server, never requested: on a
+    shared box a model name in our request could evict the one the owner has
+    loaded. Returns {"ok": False} for any failure so the UI simply shows no
+    suggestion; a wrong answer is the operator's to catch before submit."""
+    host = (host or "").strip().lower().rstrip(".")
+    if host.startswith("*."):
+        host = host[2:]
+    if not BB_LLM_URL or not _FP_REASON_HOST_RE.match(host):
+        return {"ok": False}
+    try:
+        cache = json.loads(FP_REASON_CACHE.read_text()) if FP_REASON_CACHE.exists() else {}
+    except (OSError, ValueError):
+        cache = {}
+    hit = cache.get(host)
+    if hit:
+        return {"ok": True, "reason": hit["reason"], "model": hit.get("model", ""), "cached": True}
+    try:
+        models = _llm_json("/v1/models", timeout=3).get("data") or []
+        if not models:
+            return {"ok": False}
+        model = models[0]["id"]
+        out = _llm_json("/v1/chat/completions", {
+            "model": model,
+            "messages": [{"role": "user", "content": _FP_REASON_PROMPT + host}],
+            "max_tokens": 60, "temperature": 0,
+            "chat_template_kwargs": {"enable_thinking": False},
+        }, timeout=25)
+        reason = (out["choices"][0]["message"].get("content") or "").strip()
+        reason = reason.splitlines()[-1].strip().strip('"')[:50] if reason else ""
+    except Exception as e:  # noqa: BLE001 - any failure means "no suggestion"
+        app.logger.warning("fp reason suggest failed for %s: %s", host, e)
+        return {"ok": False}
+    if not reason:
+        return {"ok": False}
+    cache[host] = {"reason": reason, "model": model, "ts": datetime.now().isoformat(timespec="seconds")}
+    try:
+        _write_json_atomic(FP_REASON_CACHE, cache, indent=1, sort_keys=True)
+    except OSError as e:
+        app.logger.warning("fp reason cache write failed: %s", e)
+    return {"ok": True, "reason": reason, "model": model, "cached": False}
+
+
+@app.route("/api/fp/suggest-reason")
+def api_fp_suggest_reason():
+    r = suggest_fp_reason(request.args.get("host", ""))
+    if r.get("ok") and r["reason"].lower().startswith("unknown"):
+        r = {"ok": False}   # an honest "unknown" is not a suggestion
+    return jsonify(r)
 
 
 @app.route("/api/alert-config", methods=["GET"])

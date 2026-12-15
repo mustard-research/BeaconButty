@@ -253,6 +253,7 @@
                       data-pattern="{{ c.fp_dst_default }}"
                       data-reason="{{ (c.sni or c.dst_org or '')[:50] }}"
                       data-fp-mode="dst"
+                      data-host="{{ c.sni or c.http_host or '' }}"
                       onclick="slowFpOpen(this)"
                       title="Suppress this destination — pattern is editable">
                 FP&nbsp;dst
@@ -262,6 +263,7 @@
                       data-pattern="{{ c.fp_dst_default }}"
                       data-reason="{{ (c.http_host or c.dst_org or '')[:50] }}"
                       data-fp-mode="dst"
+                      data-host="{{ c.sni or c.http_host or '' }}"
                       onclick="slowFpOpen(this)"
                       title="Suppress this destination — pattern is editable">
                 FP&nbsp;dst
@@ -275,6 +277,7 @@
                       data-pattern="{{ c.dst }}"
                       data-reason="{{ c.dst_org or '' }}"
                       data-fp-mode="dst"
+                      data-host="{{ c.sni or c.http_host or '' }}"
                       onclick="slowFpOpen(this)"
                       title="Suppress this destination IP — pattern is editable">
                 FP&nbsp;ip
@@ -317,6 +320,7 @@
     <input id="sfp-reason" type="text" maxlength="50" placeholder="e.g. Amazon.com Inc."
            oninput="slowFpUpdateSubmitEnabled()"
            style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font-size:13px;margin-bottom:16px;">
+    <span id="sfp-reason-chip" class="bb-reason-chip" style="display:none;cursor:pointer;font-size:12px;padding:2px 8px;margin-top:-10px;margin-bottom:12px;border:1px solid var(--border,#444);border-radius:10px;color:var(--text-dim,#888);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
     <div id="sfp-scope" style="display:none;margin-bottom:16px;">
       <label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;cursor:pointer;">
         <input id="sfp-scope-device" type="checkbox" checked style="margin-top:2px;">
@@ -357,6 +361,7 @@ function slowFpOpen(btn) {
   document.getElementById('sfp-pattern').value = btn.dataset.pattern || '';
   document.getElementById('sfp-reason').value  = btn.dataset.reason  || '';
   document.getElementById('sfp-msg').style.display = 'none';
+  bbSuggestReason(btn.dataset.host, 'sfp-reason', 'sfp-reason-chip');
 
   // Org FPs default to device-scoped: the whole point of the ASN handle is
   // "this is normal for THIS device", and a LAN-wide entry would blind us to

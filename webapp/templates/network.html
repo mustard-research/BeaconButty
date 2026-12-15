@@ -621,6 +621,7 @@
     <input id="nfp-reason" type="text" maxlength="50" placeholder="e.g. backup server, media streaming"
            oninput="nfpUpdateSubmitEnabled()"
            style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font-size:13px;margin-bottom:16px;">
+    <span id="nfp-reason-chip" class="bb-reason-chip" style="display:none;cursor:pointer;font-size:12px;padding:2px 8px;margin-top:-10px;margin-bottom:12px;border:1px solid var(--border,#444);border-radius:10px;color:var(--text-dim,#888);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
     <div id="nfp-msg" style="display:none;font-size:12px;color:var(--text-dim);margin-bottom:10px;"></div>
     <div style="display:flex;gap:10px;justify-content:flex-end;">
       <button onclick="nfpClose()" class="btn">Cancel</button>
@@ -659,6 +660,7 @@ function nfpOpenDst(btn) {
           prefill: (enrich || btn.dataset.org || '').slice(0, 50)};
   document.getElementById('nfp-target').value = pat;
   _nfpShow();
+  bbSuggestReason(nameSrc, 'nfp-reason', 'nfp-reason-chip');
 }
 
 function _nfpShow() {
