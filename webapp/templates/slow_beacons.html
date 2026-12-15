@@ -247,9 +247,11 @@
           </td>
           <td style="white-space:nowrap;">
             {% if c.sni %}
+              {# Reason prefill: the hostname names the tenant; the ASN owner
+                 is usually just the CDN ("Cloudflare"). Same order as /beacons. #}
               <button type="button" class="btn btn-sm" style="width:100%;"
                       data-pattern="{{ c.fp_dst_default }}"
-                      data-reason="{{ c.dst_org or '' }}"
+                      data-reason="{{ (c.sni or c.dst_org or '')[:50] }}"
                       data-fp-mode="dst"
                       onclick="slowFpOpen(this)"
                       title="Suppress this destination — pattern is editable">
@@ -258,7 +260,7 @@
             {% elif c.http_host %}
               <button type="button" class="btn btn-sm" style="width:100%;"
                       data-pattern="{{ c.fp_dst_default }}"
-                      data-reason="{{ c.dst_org or '' }}"
+                      data-reason="{{ (c.http_host or c.dst_org or '')[:50] }}"
                       data-fp-mode="dst"
                       onclick="slowFpOpen(this)"
                       title="Suppress this destination — pattern is editable">
