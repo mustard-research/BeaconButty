@@ -231,6 +231,16 @@ The enrichment line renders inline beneath the bare IP: `→ api.knock.app  DNS 
 
 Operator can edit either before submitting. If enrichment found nothing, the cascade falls back to the previous behaviour (literal IP for pattern, ASN org for reason).
 
+**Reason suggestion chip (2026-12-15).** Every FP dialog (`/beacons`, `/network`, `/beacons/slow`) also asks `/api/fp/suggest-reason?host=` for a one-line *"Company - what they do"* and shows it as a chip under the Reason field; clicking copies it in. Backed by the OpenAI-compatible LLM at `BB_LLM_URL` (local.env; empty = feature off) — currently the llama.cpp server on zgx `:8891`, see [Network Topology](../architecture/network-topology.md#tailscale). Design points, each learned the hard way:
+
+- **Never auto-applied.** On the first nine test hostnames the model was confidently wrong twice (it called Active Countermeasures — the makers of RITA — a tactical-gear shop). The operator reads, then clicks.
+- **Asks about the registrable domain only**, in a system prompt with the name as delimited untrusted data, and rejects answers that are not of the `X - Y` shape. SNI labels are chosen by the remote end, so they never reach the prompt. Apex-only questions also turned out *more* accurate.
+- **The model is never chosen by us.** The endpoint reads `/v1/models` on every call and uses whatever is loaded; the webapp cannot cause a model load on zgx.
+- **An honest "unknown" is shown muted**, not hidden — otherwise it looks like the lookup never ran (`shop.teqex.co.uk`).
+- Cached per apex in `/var/lib/beaconbutty/fp-reason-cache.json`; delete a key to re-ask after a model change.
+
+Why an LLM at all: TLS cert Organisation (DV certs carry none), RDAP (GDPR-redacted), Wikidata (no SMB coverage) and the homepage `<title>` (bot walls, and bb0 would be contacting the destination it is about to whitelist) all scored 0–5 of 8 on the same hostnames. Why local and not the API: cost.
+
 **Matcher-side requirement.** The FP-domain check (`_fp_domain_hit` in `get_beacon_data`, the equivalent in `build_new_beacons`) must consult the enrichment name as a third match target alongside the row FQDN and the bare dst IP. Without it, the user adds `*.knock.app` to FP and the bare AWS IPs the enrichment identified as Knock stay visible — the prefill makes adding the FP one-click but the matcher has to fire for the suppression to actually happen. Both call sites run a quick pre-pass to gather candidate `(src, dst)` pairs and call `enrich_ips_batch` *before* the FP-suppression decision, so the enrichment is in hand at the right moment.
 
 **Open candidates** (not yet wired): the Investigate panel on `/beacons`, the Suricata page, and any future panel that surfaces bare IPs. The helper is reusable — pass `[(src_ip, dst_ip), …]` and merge the result onto each row before rendering. When wiring, don't forget the matcher-side requirement above — that's the part that bit us when extending to the Hotlist.

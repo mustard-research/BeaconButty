@@ -76,6 +76,7 @@ bb0 is enrolled in Tailscale under `<your tailscale user>`. Provides secure remo
 | bb0 | `<tailscale-ip>` | This Pi — BeaconButty |
 | bb1 | `<tailscale-ip>` | Pi 5 4GB — still active |
 | (other tailnet nodes) | `<tailscale-ip>` | Desktops, laptops, lab boxes |
+| (local AI box) | `<tailscale-ip>` | Optional: an OpenAI-compatible LLM server for the FP Reason suggestions (`BB_LLM_URL`). If it also runs Ollama, bind Ollama to loopback and front it with a guard that refuses model swaps — a model load into a full unified-memory pool swap-thrashes the host rather than failing cleanly. |
 
 ### Tailscale traffic in beacon detection
 
