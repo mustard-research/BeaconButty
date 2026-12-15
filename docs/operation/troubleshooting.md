@@ -411,7 +411,7 @@ Do not start pulling cables. `/health` → **WAN / ISP** and the outage history 
 |---|---|---|
 | `link_down` | our link or the CPE | **This one is yours.** Check cable, port, CPE power. |
 | `gateway_vip_unclaimed` | ISP edge is **up**, but nothing is claiming the gateway address | Nothing local, and worth reporting *as such*: the access gear was provably alive (it served DHCP, or kept beaconing) while the gateway went unreachable. |
-| `access_segment_down` | ISP access segment is gone | Nothing local. We stopped seeing even foreign broadcast, so this is an access-side outage. |
+| `access_segment_down` | ISP access segment is gone | Nothing local. We stopped seeing even foreign broadcast, so this is an access-side outage. Only emitted when eth0 has counted foreign broadcast since boot; on a line that never carries any (the Vodafone PPPoE line) the verdict stays `pppoe_down`. |
 | `gateway_absent` | nothing claims the gateway address; cause not narrowed | Nothing local. Note the duration and report it. The outage was too short for either witness to speak. |
 | `gateway_silent` | ISP edge present, not forwarding | Nothing local. |
 | `upstream_transit` | beyond the ISP edge | Nothing local; the evidence row names the last hop that answered. |

@@ -198,7 +198,8 @@ def parse_events(paths=None):
         try:
             with opener(path, "rt", errors="replace") as fh:
                 for line in fh:
-                    m = _LINE_RE.match(line.rstrip("\n"))
+                    # strip NULs: a hard reset zero-fills the log's last extent
+                    m = _LINE_RE.match(line.strip("\x00\n"))
                     if not m:
                         continue
                     stamp, msg = m.group(1), m.group(2)

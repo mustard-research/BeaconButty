@@ -341,6 +341,11 @@ def _l2_witness(ev, prev):
     was_c = (prev.get("link") or {}).get("rx_broadcast")
     if now_c is None or was_c is None:
         return None
+    if now_c == 0:
+        # Counter never moved since boot: this line carries no foreign broadcast
+        # at all (true of the Vodafone PPPoE line), so silence is baseline, not
+        # evidence. Absence proves nothing; only a moving counter can witness.
+        return None
     try:
         secs = (datetime.fromisoformat(ev["at"])
                 - datetime.fromisoformat(prev["at"])).total_seconds()
