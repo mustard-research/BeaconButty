@@ -2,7 +2,8 @@
 # isp-select.sh — switch bb0's WAN between the two ISPs, either direction.
 #
 #   isp-select.sh new      -> new ISP: PPPoE on ppp0  (NM 'bb-wan-pppoe')
-#   isp-select.sh old      -> old ISP: DHCP  on eth0  (NM 'bb-wan')
+#   isp-select.sh old      -> any DHCP upstream on eth0 (NM 'bb-wan'): the old ISP
+#                             box, or the GL.iNet Mudi 7 mobile router as a fallback
 #   isp-select.sh status   -> show which ISP is active and the firewall target
 #
 # PHYSICAL: eth0's cable must already be on the right upstream — the ONT for
@@ -21,7 +22,7 @@ CONN_NEW=bb-wan-pppoe
 CONN_OLD=bb-wan
 IF_NEW=ppp0
 IF_OLD=eth0
-WAIT=30     # seconds to wait for the target WAN to come up before reverting
+WAIT=90     # PPPoE needs up to two 30 s discovery timeouts after a cable move (2026-12-15)
 
 active_conn(){ nmcli -t -f NAME,DEVICE con show --active | awk -F: '$1=="'"$CONN_NEW"'"||$1=="'"$CONN_OLD"'"{print $1; exit}'; }
 wan_iface_now(){ ip -4 route show default 2>/dev/null | awk '$0!~/wlan0/{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}'; }
@@ -78,7 +79,7 @@ do_status(){
 switch(){   # $1 target: new|old
   local target="$1" conn_to conn_from if_to upstream prev
   if [ "$target" = new ]; then conn_to=$CONN_NEW; conn_from=$CONN_OLD; if_to=$IF_NEW; upstream="the ONT"
-  else                         conn_to=$CONN_OLD; conn_from=$CONN_NEW; if_to=$IF_OLD; upstream="the OLD ISP box"; fi
+  else                         conn_to=$CONN_OLD; conn_from=$CONN_NEW; if_to=$IF_OLD; upstream="the old ISP box / Mudi fallback router"; fi
 
   prev=$(active_conn)
   say "switching to '$target' ($conn_to / $if_to). cable must be on $upstream."
@@ -111,10 +112,8 @@ switch(){   # $1 target: new|old
                       || echo dhcp  > /var/lib/beaconbutty/wan-mode
   say "wan-mode hint -> $([ "$target" = new ] && echo pppoe || echo dhcp)"
 
-  # Watchdog: the DHCP/eth0 model works on 'old'; it is paused on 'new' until the
-  # ppp0 diagnostic rework lands (tasks/todo.md step 6).
-  if [ "$target" = old ]; then systemctl start wan-watchdog.timer 2>/dev/null && say "wan-watchdog.timer started (eth0 model)"
-  else systemctl stop wan-watchdog.timer 2>/dev/null && say "wan-watchdog.timer stopped (needs ppp0 rework)"; fi
+  # Watchdog detects dhcp/pppoe itself (bb_wan_diag --mode); it must run on both.
+  systemctl start wan-watchdog.timer 2>/dev/null && say "wan-watchdog.timer running"
 
   sleep 2
   ping -c2 -W3 1.1.1.1 >/dev/null 2>&1 && say "DONE: on '$target', internet OK ($(ip -4 addr show "$if_to"|awk '/inet /{print $2;exit}'))" \
