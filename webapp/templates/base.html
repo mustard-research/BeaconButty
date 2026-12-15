@@ -119,7 +119,7 @@ window.bbSuggestReason = function(host, inputId, chipId) {
     .then(function(j) {
       if (chip.dataset.token !== token || !j.ok || !j.reason) return;
       chip.textContent = '\u2726 ' + j.reason;
-      chip.title = 'Suggested by ' + (j.model || 'LLM') + ' \u2014 click to use, check it first';
+      chip.title = 'Unverified guess by ' + (j.model || 'LLM') + ' from the domain name alone \u2014 click to use, check it first';
       chip.onclick = function() {
         var el = document.getElementById(inputId);
         el.value = j.reason.slice(0, el.maxLength > 0 ? el.maxLength : 50);
