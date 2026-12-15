@@ -117,7 +117,19 @@ window.bbSuggestReason = function(host, inputId, chipId) {
   fetch('/api/fp/suggest-reason?host=' + encodeURIComponent(host))
     .then(function(r) { return r.json(); })
     .then(function(j) {
-      if (chip.dataset.token !== token || !j.ok || !j.reason) return;
+      if (chip.dataset.token !== token) return;
+      if (j.unknown) {
+        chip.textContent = '\u2726 no suggestion \u2014 ' + (j.model || 'the model') + " doesn't know this domain";
+        chip.title = 'The LLM answered "unknown"; the site itself may say who they are';
+        chip.onclick = null;
+        chip.style.cursor = 'default';
+        chip.style.opacity = '0.6';
+        chip.style.display = 'inline-block';
+        return;
+      }
+      if (!j.ok || !j.reason) return;
+      chip.style.cursor = 'pointer';
+      chip.style.opacity = '1';
       chip.textContent = '\u2726 ' + j.reason;
       chip.title = 'Unverified guess by ' + (j.model || 'LLM') + ' from the domain name alone \u2014 click to use, check it first';
       chip.onclick = function() {

@@ -5114,7 +5114,10 @@ def suggest_fp_reason(host: str) -> dict:
 def api_fp_suggest_reason():
     r = suggest_fp_reason(request.args.get("host", ""))
     if r.get("ok") and r["reason"].lower().startswith("unknown"):
-        r = {"ok": False}   # an honest "unknown" is not a suggestion
+        # An honest "unknown" is not a suggestion, but it is an answer: the
+        # UI shows it muted so "model doesn't know" is distinguishable from
+        # "lookup never ran" (endpoint off, zgx down).
+        r = {"ok": False, "unknown": True, "model": r.get("model", "")}
     return jsonify(r)
 
 
