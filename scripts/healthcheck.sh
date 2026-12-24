@@ -422,6 +422,28 @@ DNSMASQ_VER=$(dnsmasq --version 2>/dev/null | head -1 | awk '{print $3}')
 TS_VER=$(tailscale version 2>/dev/null | head -1)
 [[ -n "$TS_VER" ]] && OK "Tailscale: ${TS_VER}$(apt_suffix tailscale)"
 
+# Apt repo signing keys. The Zeek OBS key expired 2026-12-02 and apt silently
+# kept the stale index for three weeks. Every keyring apt trusts is checked:
+# trusted.gpg.d plus anything a source names via signed-by.
+APT_KEY_SOON=$(( $(date +%s) + 30*86400 ))
+APT_KEY_NEXT=""; APT_KEY_WARN=""
+while IFS= read -r kr; do
+    [[ -f "$kr" ]] || continue
+    while IFS= read -r exp; do
+        [[ -z "$exp" ]] && continue          # no expiry
+        [[ -z "$APT_KEY_NEXT" || "$exp" -lt "$APT_KEY_NEXT" ]] && APT_KEY_NEXT="$exp"
+        [[ "$exp" -lt "$APT_KEY_SOON" ]] && \
+            APT_KEY_WARN+="$(basename "$kr") $(date -u -d "@$exp" +%F); "
+    done < <(gpg --show-keys --with-colons "$kr" 2>/dev/null | awk -F: '$1=="pub"{print $7}')
+done < <({ ls /etc/apt/trusted.gpg.d/* 2>/dev/null
+           grep -rhoE '(signed-by=|Signed-By: *)[^] ]+' /etc/apt/sources.list* 2>/dev/null \
+               | sed -E 's/^(signed-by=|Signed-By: *)//'; } | sort -u)
+if [[ -n "$APT_KEY_WARN" ]]; then
+    WARN "Apt signing keys: expiring/expired — ${APT_KEY_WARN%; }"
+elif [[ -n "$APT_KEY_NEXT" ]]; then
+    OK "Apt signing keys: all live; next expiry $(date -u -d "@$APT_KEY_NEXT" +%F)"
+fi
+
 PY_VER=$(python3 --version 2>&1 | awk '{print $2}')
 [[ -n "$PY_VER" ]] && OK "Python: ${PY_VER}"
 
