@@ -64,6 +64,19 @@ The wrapper detects `--force` / `-f`, **strips the flag**, and calls `/usr/sbin/
 > [!warning]
 > Fixed 2026-07-06: the wrapper used to pass `-f`/`--force` **through** to the real reboot, where those flags mean a *hard* reboot (skip systemd shutdown entirely — no ClickHouse stop, no clean unmounts): the most dangerous reboot available, from the flag meant to be the escape hatch. If you genuinely need a hard reboot, call `/usr/sbin/reboot -f` explicitly. Bypassing bb-reboot still risks the ClickHouse watchdog hang — only use it when bb-reboot itself is broken.
 
+## Restarting NetworkManager instead of rebooting
+
+Don't do it by hand. `sudo systemctl restart NetworkManager` on the PPPoE WAN orphans
+pppd, the ISP keeps that session, and the redial never gets a PADO — on 2026-12-24 the
+internet stayed down until a reboot. The scripted way is **`sudo nm-restart.sh`**
+(`scripts/nm-restart.sh`): downs `bb-wan-pppoe` first so pppd exits and releases the
+session, restarts NM, kills any leftover pppd, waits up to 90 s for ppp0. Logs to
+`/var/log/beaconbutty/isp-cutover.log`.
+
+> [!todo] Untested as of 2026-12-24
+> Run `sudo nm-restart.sh` **before** the next planned reboot and confirm ppp0 returns
+> with its address and default route. If it fails, the reboot that follows is the recovery.
+
 ## After a reboot — what to expect
 
 - **Boot time**: approximately 30–60 seconds to reach all services running

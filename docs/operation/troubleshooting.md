@@ -425,9 +425,40 @@ Only `link_down` and `no_route` are actionable here. The rest are the ISP's, and
 # Re-apply the WAN connection (safe — NetworkManager stays in charge)
 sudo nmcli device reapply eth0
 
-# Heavier: bounce the connection profile
-sudo nmcli connection down bb-wan && sudo nmcli connection up bb-wan
+# Heavier: bounce the connection profile (bb-wan = old DHCP ISP; on the
+# current PPPoE line the profile is bb-wan-pppoe and the iface is ppp0)
+sudo nmcli connection down bb-wan-pppoe && sudo nmcli connection up bb-wan-pppoe
+
+# Never `systemctl restart NetworkManager` directly — see the next subsection
+sudo nm-restart.sh
 ```
+
+### Internet gone right after a NetworkManager restart (2026-12-24)
+
+Fingerprint: `systemctl status NetworkManager` shows a recent restart; the journal has
+`Unit process NNNN (pppd) remains running after unit stopped`; `dmesg` is flooded with
+`IPv4: martian source … on dev ppp0`; the watchdog says "PPPoE session is down while
+eth0 carrier is up"; and `journalctl -u NetworkManager` repeats `Timeout waiting for
+PADO packets` every 30 s.
+
+Cause: a bare `systemctl restart NetworkManager` **orphans pppd**. The old pppd keeps the
+PPPoE session alive at the ISP's BNG, the new NetworkManager drops ppp0's default route
+(hence the martians — rp_filter has no route back) and dials again, and the BNG never
+offers a second session for the line. The redial loop cannot win while the orphan lives.
+
+```bash
+# Fix without a reboot: kill the orphan, the BNG releases the session, NM's redial succeeds
+pgrep -a pppd                 # the orphan carries the OLD ipparam /org/freedesktop/NetworkManager/PPP/<n>
+sudo pkill -x pppd
+sleep 40; ip -4 addr show ppp0
+```
+
+**Never restart NetworkManager by hand on this box.** Use `sudo nm-restart.sh`, which downs
+`bb-wan-pppoe` first (pppd exits cleanly and releases the session), restarts NM, kills any
+leftover pppd and waits for ppp0 to come back. Expect 30–60 s of WAN loss. The needrestart
+"stale libraries" health check blacklists NetworkManager for the same reason — a stale
+library in NM waits for the next reboot. **`nm-restart.sh` is untested as of 2026-12-24;
+it is to be exercised at the next planned reboot.**
 
 ### Diagnose by hand
 

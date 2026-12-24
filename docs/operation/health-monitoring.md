@@ -101,6 +101,27 @@ Versions
   "Suricata : running" with a stray space. Now `suricata -V`. The same broken
   parse was in `08_install_suricata.sh` twice.
 
+## Stale libraries (added 2026-12-24)
+
+`needrestart -b` (installed list-only by `harden.sh`) names services still mapping a
+library apt has since replaced. Motivation: the 2026-11-30 libssl3 fix sat unused in every
+TLS daemon until the 15 Dec reboot while health showed green. Only the `NEEDRESTART-SVC`
+lines are read — needrestart's kernel verdict is wrong on Pi 5 (it expects the `-v8`
+vmlinuz) and `/var/run/reboot-required` already covers kernels.
+
+```
+  ⚠  Stale libraries: restart needed for bb-graphs.service tailscaled.service
+```
+
+- **NetworkManager is blacklisted** in `/etc/needrestart/conf.d/50-beaconbutty.conf`
+  (`blacklist_rc`). Restarting it orphans pppd and strands the PPPoE session until a reboot
+  (2026-12-24 outage, see [[Troubleshooting#Internet gone right after a NetworkManager restart (2026-12-24)]]).
+  A stale library in NM waits for the next reboot; if it truly cannot wait, `sudo nm-restart.sh`.
+- The check **never restarts anything**. A WARN here is a prompt to restart the named unit
+  yourself, or to reboot.
+- `geoipupdate.service` has a drop-in that `try-restart`s `bb-graphs` after each GeoLite2
+  refresh, because the webapp opens the `.mmdb` files once and never reopens them.
+
 ## Dashboard tiles
 
 The webapp dashboard provides at-a-glance system health:
