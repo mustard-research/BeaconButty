@@ -182,6 +182,16 @@ chown dm:dm /var/lib/beaconbutty/alert-config.json
 if [[ -f "$SCRIPT_DIR/config/GeoIP.conf" ]]; then
     install -m 640 "$SCRIPT_DIR/config/GeoIP.conf" /etc/GeoIP.conf
     mkdir -p /var/lib/GeoIP
+    # bb-graphs opens the .mmdb files once at start and never reopens them,
+    # so every refresh must restart it or the webapp serves the old database.
+    mkdir -p /etc/systemd/system/geoipupdate.service.d
+    cat > /etc/systemd/system/geoipupdate.service.d/10-bb-restart-graphs.conf <<'EOF'
+# bb-graphs opens the GeoLite2 .mmdb files once at start and never reopens
+# them, so a refreshed database is invisible to it until it restarts.
+[Service]
+ExecStartPost=/usr/bin/systemctl try-restart bb-graphs.service
+EOF
+    systemctl daemon-reload
     geoipupdate || echo "  Warning: geoipupdate failed — check /etc/GeoIP.conf credentials"
 else
     echo "  Warning: config/GeoIP.conf not found — GeoIP lookups will be unavailable"

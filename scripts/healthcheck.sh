@@ -300,6 +300,23 @@ else
     OK "Pending reboot: none"
 fi
 
+# Services still mapping a library that apt has since replaced (e.g. the
+# 2026-11-30 libssl3 fix sat unused in every TLS daemon until the 15 Dec reboot).
+# Only the SVC lines are read: needrestart's kernel verdict is wrong on Pi 5
+# (it expects the -v8 vmlinuz), and /var/run/reboot-required covers kernels.
+if ! command -v needrestart &>/dev/null; then
+    WARN "Stale libraries: needrestart not installed (scripts/harden.sh installs it)"
+elif [[ $EUID -ne 0 ]]; then
+    OK "Stale libraries: skipped (needs root)"
+else
+    STALE_SVCS=$(needrestart -b 2>/dev/null | awk '/^NEEDRESTART-SVC:/{print $2}' | paste -sd' ')
+    if [[ -n "$STALE_SVCS" ]]; then
+        WARN "Stale libraries: restart needed for ${STALE_SVCS}"
+    else
+        OK "Stale libraries: none"
+    fi
+fi
+
 # ── 1b. Versions ──────────────────────────────────────────────────────────────
 # One place for "what is this system actually running". These were previously
 # scattered across Services and Suricata IDS, or not reported at all.

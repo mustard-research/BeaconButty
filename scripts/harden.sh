@@ -383,6 +383,23 @@ APT::Periodic::Unattended-Upgrade "1";
 EOF
 
 systemctl enable --now unattended-upgrades
+
+# needrestart tells beaconbutty-health.sh which daemons still map a library apt
+# has replaced. List-only: auto-restarting NetworkManager drops the PPPoE WAN.
+if ! dpkg -l needrestart &>/dev/null; then
+    INFO "Installing needrestart..."
+    apt-get install -y --no-install-recommends needrestart
+fi
+cat > /etc/needrestart/conf.d/50-beaconbutty.conf <<'EOF'
+# BeaconButty: list only, never auto-restart — restarting NetworkManager
+# drops the PPPoE WAN session. beaconbutty-health.sh reads `needrestart -b`.
+$nrconf{restart} = 'l';
+# Kernel hint is wrong on Pi 5: it expects the -v8 vmlinuz because it sorts
+# newest, but the 2712 kernel is the correct one. /var/run/reboot-required
+# covers kernel updates instead.
+$nrconf{kernelhints} = 0;
+EOF
+OK "needrestart: installed, list-only (health check reports stale libraries)"
 OK "unattended-upgrades: enabled  (security patches, no auto-reboot)"
 
 # ── Summary ───────────────────────────────────────────────────────────────────
