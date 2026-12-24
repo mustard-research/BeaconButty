@@ -394,6 +394,9 @@ cat > /etc/needrestart/conf.d/50-beaconbutty.conf <<'EOF'
 # BeaconButty: list only, never auto-restart — restarting NetworkManager
 # drops the PPPoE WAN session. beaconbutty-health.sh reads `needrestart -b`.
 $nrconf{restart} = 'l';
+# Never list NetworkManager: its restart orphans pppd, the BNG keeps that session,
+# and the redial gets no PADO until reboot (2026-12-24 outage). Clears on reboot.
+push @{$nrconf{blacklist_rc}}, qr(^NetworkManager);
 # Kernel hint is wrong on Pi 5: it expects the -v8 vmlinuz because it sorts
 # newest, but the 2712 kernel is the correct one. /var/run/reboot-required
 # covers kernel updates instead.
