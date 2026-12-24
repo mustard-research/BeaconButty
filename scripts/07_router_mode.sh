@@ -419,6 +419,9 @@ cp "$SCRIPT_DIR/systemd/wan-watchdog.timer"   /etc/systemd/system/
 # Two-way ISP selector (new⇄old, with auto-revert). Lets a rebuilt box switch
 # WAN back to DHCP, or forward to PPPoE, without hand-editing NM/iptables.
 install -m 755 "$SCRIPT_DIR/scripts/isp-select.sh" /usr/local/sbin/isp-select.sh
+# Safe NetworkManager restart: downs the PPPoE connection first so pppd is not
+# orphaned holding the BNG session (2026-12-24 outage).
+install -m 755 "$SCRIPT_DIR/scripts/nm-restart.sh" /usr/local/sbin/nm-restart.sh
 
 systemctl daemon-reload
 # Under PPPoE the watchdog's DHCP/ARP diagnostics don't apply yet; enable the
